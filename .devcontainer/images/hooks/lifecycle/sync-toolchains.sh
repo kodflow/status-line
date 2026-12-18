@@ -36,7 +36,7 @@ sync_lang() {
     # volume marker. Without this, a transient network failure during cold
     # install would still bump `.toolchain-version-${lang}`, causing every
     # subsequent onCreate to short-circuit on the version match and skip the
-    # sync forever — leaving critical tools permanently absent (Qodo +
+    # sync forever — leaving critical tools permanently absent (review +
     # CodeRabbit, #330).
     local rc=0
     set +e
@@ -195,7 +195,7 @@ sync_go() {
 
     # Per-iteration failure flag. Treat absent critical tools as a hard sync
     # failure so sync_lang's marker write is preempted by `set -e` and the
-    # next onCreate retries (Qodo + CodeRabbit, #330). Without this, a
+    # next onCreate retries (review, #330). Without this, a
     # transient network failure during the cold-install path would update
     # the marker with tools missing, causing every future onCreate to
     # short-circuit and skip Go sync entirely.

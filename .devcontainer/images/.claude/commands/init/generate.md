@@ -96,10 +96,9 @@ files:
 
 ---
 
-## Phase 4.5: CodeRabbit Configuration (AI Tools 1/3)
+## Phase 4.5: CodeRabbit Configuration (AI Tools)
 
 **Generate `.coderabbit.yaml` if missing, personalized from project context.**
-**See also:** Phase 4.6 (Qodo Merge) for the full AI tools configuration block.
 
 ```yaml
 coderabbit_config:
