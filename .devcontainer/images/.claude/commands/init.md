@@ -79,7 +79,6 @@ Conversational initialization with **progressive context building**:
 | 3.0 | Vision synthesis (review with user) | Read ~/.claude/commands/init/discovery.md |
 | 4.0 | File generation (vision, CLAUDE, AGENTS, etc.) | Read ~/.claude/commands/init/generate.md |
 | 4.5 | CodeRabbit configuration | Read ~/.claude/commands/init/generate.md |
-| 4.6 | Qodo Merge configuration | Read ~/.claude/commands/init/templates.md |
 | 4.7 | GitHub branch protection (CI gates) | Read ~/.claude/commands/init/templates.md |
 | 4.8 | Feature bootstrap | Read ~/.claude/commands/init/templates.md |
 | 5.0 | Environment validation (parallel checks) | Read ~/.claude/commands/init/validate.md |

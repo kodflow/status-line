@@ -3,7 +3,7 @@ name: review
 description: |
   AI-powered code review (RLM decomposition) for PRs/MRs or local diffs.
   Focus: correctness, security, design, quality, shell safety.
-  15 phases, 3 tiers: T1 (5 agents), T2 (Qodo), T3 (CodeRabbit).
+  15 phases, 2 tiers: T1 (5 agents), T2 (CodeRabbit).
   Cyclic workflow: /review --loop for iterative perfection.
   Local-only output with /plan generation for /do execution.
 allowed-tools:
@@ -22,7 +22,6 @@ allowed-tools:
   - "TaskUpdate(*)"
   - "TaskList(*)"
   - "TaskGet(*)"
-  - "Bash(qodo run review *)"
   - "Bash(coderabbit review *)"
 ---
 
@@ -53,7 +52,7 @@ Intelligent code review using **Recursive Language Model** decomposition:
 | 2.3 | **CI Diagnostics** | Extract CI failure context (conditional) |
 | 2.5 | Questions | Handle human questions |
 | 3 | Peek | Snapshot diff, categorize files, route agents |
-| 4 | **Analyze** | **5 parallel agents + external tiers** (T1: agents, T2: Qodo, T3: CodeRabbit) |
+| 4 | **Analyze** | **5 parallel agents + external tiers** (T1: agents, T2: CodeRabbit) |
 | 4.7 | **Merge & Dedupe** | Normalize findings, deduplicate, require evidence |
 | 5 | Challenge | Evaluate feedback relevance with context |
 | 6 | Output | Generate LOCAL report + /plan file (no GitHub/GitLab post) |
@@ -62,13 +61,12 @@ Intelligent code review using **Recursive Language Model** decomposition:
 
 **RLM Principle:** Peek → Decompose → Parallelize → Synthesize
 
-**3-Tier Review Architecture:**
+**2-Tier Review Architecture:**
 
 | Tier | Source | Execution | Output |
 |------|--------|-----------|--------|
 | T1 (Internal) | 5 Claude agents (opus+haiku) | Task subagents | JSON findings |
-| T2 (Qodo) | `qodo run review` | Bash `--ci --silent --log` | Text → parsed |
-| T3 (CodeRabbit) | `coderabbit review --plain` | Bash `--plain --base` | Text → parsed |
+| T2 (CodeRabbit) | `coderabbit review --plain` | Bash `--plain --base` | Text → parsed |
 
 **T1 Agents (opus/sonnet for reasoning, haiku for patterns):**
 - `developer-executor-correctness` (sonnet) - Algorithmic errors, invariants, silent failures
@@ -100,11 +98,10 @@ Intelligent code review using **Recursive Language Model** decomposition:
 /review --quality          # Quality-focused review only
 /review --triage           # Large PR/MR mode (>30 files or >1500 lines)
 /review --describe         # Force auto-describe even if PR/MR has description
-/review --tier all          # All tiers: T1+T2+T3 (default)
+/review --tier all          # All tiers: T1+T2 (default)
 /review --tier internal     # T1 only (5 agents, no external)
-/review --tier external     # T2+T3 only (qodo + coderabbit)
-/review --tier qodo         # T2 only
-/review --tier coderabbit   # T3 only
+/review --tier external     # T2 only (coderabbit)
+/review --tier coderabbit   # T2 only
 ```
 
 **Cyclic Workflow:**
@@ -170,7 +167,7 @@ budget_controller:
 | 6 | Output generation (LOCAL report) | Read ~/.claude/commands/review/synthesis.md |
 | 6.5 | Language-specialist dispatch | Read ~/.claude/commands/review/cyclic.md |
 | 7 | Cyclic validation (--loop) | Read ~/.claude/commands/review/cyclic.md |
-| T2+T3 | Qodo + CodeRabbit integration | Read ~/.claude/commands/review/tiers.md |
+| T2 | CodeRabbit integration | Read ~/.claude/commands/review/tiers.md |
 
 **To execute a phase**, read the corresponding module file for full instructions.
 
@@ -230,13 +227,12 @@ Options:
   --quality         Quality-focused only
   --triage          Large PR/MR mode
   --describe        Force auto-describe
-  --tier <tier>     all|internal|external|qodo|coderabbit
+  --tier <tier>     all|internal|external|coderabbit
   --help            Display this help
 
 Tiers:
   T1 (Internal)   5 Claude agents (correctness, security, design, quality, shell)
-  T2 (Qodo)       qodo run review (P0/P1/P2 triage)
-  T3 (CodeRabbit) coderabbit review --plain
+  T2 (CodeRabbit) coderabbit review --plain
 
 Modes:
   NORMAL    diff < 1500 lines, files < 30

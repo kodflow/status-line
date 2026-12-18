@@ -308,7 +308,7 @@ sdk() {
 #
 # Stored as a bash ARRAY so the multi-token "--permission-mode auto" form
 # expands to two argv entries without unquoted word-splitting (shellcheck
-# SC2086, Qodo finding on PR #332). Use "${_CLAUDE_PERM_FLAG[@]}" at call sites.
+# SC2086, review finding on PR #332). Use "${_CLAUDE_PERM_FLAG[@]}" at call sites.
 # See: ~/.claude/docs/learned/super-claude-auto-mode-fallback.md
 if claude --help 2>&1 | grep -q -- '--permission-mode'; then
     _CLAUDE_PERM_FLAG=(--permission-mode auto)
