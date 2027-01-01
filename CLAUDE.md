@@ -1,4 +1,4 @@
-<!-- updated: 2026-11-13T18:00:00Z -->
+<!-- updated: 2027-01-01T00:00:00Z -->
 # Status Line
 
 CLI Go pour afficher une status line Powerline personnalisée dans Claude Code.
@@ -451,24 +451,26 @@ détaché — l'affichage n'attend jamais le réseau.
 | [`docs/workflows.md`](docs/workflows.md) | Setup, dev loop, tests, déploiement, CI/CD |
 | [`AGENTS.md`](AGENTS.md) | Mapping stack → agents spécialistes (`/review`, `/lint`) |
 
-## Reviews IA (label-triggered)
+## CI et livraison
 
-CodeRabbit ne tourne **pas** automatiquement sur chaque PR (trop bruyant).
-Il est déclenché par label :
+Les branches partent de `develop` et les PR vont vers `develop`. `main` ne reçoit
+que des promotions (`bash scripts/promote.sh kodflow/status-line`, dans
+`kodflow/post-commit`).
 
-| Label | Outil | Quand l'utiliser |
-|-------|-------|------------------|
-| `coderabbit` | CodeRabbit | Review approfondie (89 règles ast-grep + path_instructions) |
+| Fichier | Quand | Quoi |
+|---------|-------|------|
+| `quick.yml` | PR vers `develop` (ouverture, « ready for review ») | `checks.yml` ; résumé `ci-develop` |
+| `ci.yml` | PR de promotion vers `main` | `checks.yml` ; résumé `ci-main` |
+| `publish.yml` | push sur `main` (hors `*.md`, `.devcontainer/**`, `.github/instructions/**`) | `checks.yml`, tag, binaires, release, rebuild devcontainer |
+| `checks.yml` | appelé par les trois | `go test -race` et build des 6 plateformes |
 
-Les chemins `.devcontainer/**`, `.github/**`, `vendor/**` sont exclus de
-la review — c'est du contenu template-managed, pas du code projet.
+Un push sur une PR ne relance rien : `gh pr ready --undo N && gh pr ready N`.
+La version suit les commits depuis le dernier tag (`feat` = mineure, `!:` ou
+`BREAKING CHANGE` = majeure, sinon patch) : une release par promotion.
+`release.yml` reconstruit toutes les releases, à la main seulement.
 
-## Branch protection (main)
+## Reviews IA
 
-| Règle | Valeur |
-|-------|--------|
-| Required status checks | `test`, `build (linux\|darwin\|windows, amd64\|arm64)` (7 checks) |
-| Required approving reviews | 0 (solo maintainer) |
-| Dismiss stale reviews on push | ✓ (CodeRabbit CHANGES_REQUESTED s'auto-dismiss au push suivant) |
-| Force push | ✗ |
-| Branch deletion | ✗ |
+CodeRabbit relit chaque PR vers `develop`, pas les promotions. Les chemins
+`.devcontainer/**`, `.github/**`, `vendor/**` sont exclus de la revue : contenu
+géré par les templates, pas du code projet.

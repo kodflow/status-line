@@ -21,7 +21,7 @@ ones to invoke from this project.
 |------------------------------------|---------------------------------------------------------------------------------|
 | `developer-executor-security`      | Before every release — secrets scan, supply-chain (`go.sum`), CWE patterns.     |
 | `devops-specialist-docker`         | If you ever touch the project Dockerfile (currently only the devcontainer).     |
-| `devops-orchestrator`              | CI/CD changes — `.github/workflows/{ci,release}.yml`.                           |
+| `devops-orchestrator`              | CI/CD changes — `.github/workflows/*.yml`.                                      |
 | `developer-orchestrator`           | Multi-package refactors that need parallel work (e.g. adding a new adapter).    |
 
 ## Usage
