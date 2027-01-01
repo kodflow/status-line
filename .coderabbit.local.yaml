@@ -101,12 +101,12 @@ reviews:
         Targets must remain: build, test, lint, fmt, demo, run, clean.
         New targets are fine; renaming/removing standard ones is breaking.
 
+  # Every pull request to develop is reviewed; a promotion is not (its author,
+  # the App, is ignored by the central part).
   auto_review:
-    enabled: false
+    enabled: true
     drafts: false
-    base_branches: ["main"]
-    # Label-triggered: add the `coderabbit` label on a PR to request review.
-    labels: ["coderabbit"]
+    base_branches: ["^develop$"]
 
   finishing_touches:
     docstrings:
