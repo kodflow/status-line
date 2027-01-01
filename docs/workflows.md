@@ -35,8 +35,8 @@ edit → make build → make demo (sanity check) → make test → make lint →
 | `make clean`  | Remove `bin/`                                                        |
 
 Commit on a branch with a conventional message and open a PR (branch creation,
-PR open). Never commit to `main` directly — branch protection enforces
-this.
+PR open). Pull requests go to `develop`; never commit to `develop` or `main`
+directly.
 
 ## Testing Strategy
 
@@ -75,11 +75,14 @@ glue).
 
 Single static binary distribution.
 
-- **Tag a release** — `git tag vX.Y.Z && git push --tags`. The
-  `.github/workflows/release.yml` workflow builds for `linux/amd64`,
-  `linux/arm64`, `darwin/amd64`, `darwin/arm64`, attaches binaries,
-  publishes the release, and dispatches a rebuild event to
-  `kodflow/devcontainer-template`.
+- **Release** — automatic. `.github/workflows/publish.yml`, on the push to
+  `main` that a promotion makes, computes the next version from the commits
+  since the last tag, builds `linux`, `darwin` and `windows` for `amd64` and
+  `arm64`, publishes the release with checksums, and dispatches a rebuild event
+  (`status-line-release`) to `kodflow/devcontainer-template`.
+  A promotion that changes only `**.md`, `.devcontainer/**` or
+  `.github/instructions/**` releases nothing.
+  `release.yml` only rebuilds all releases, by hand.
 - **Self-update** — `internal/adapter/updater` polls the GitHub
   Releases API and surfaces an update pill at the end of the line when a newer
   version is available. The user runs `status-line --update` (or the
@@ -87,24 +90,19 @@ Single static binary distribution.
 
 ## CI/CD
 
-`.github/workflows/ci.yml`:
+Branches start from `develop` and their pull requests go to `develop`. `main`
+only receives promotions of `develop`, ordered with `scripts/promote.sh` of
+`kodflow/post-commit`.
 
-| Stage     | Action                                                  |
-|-----------|---------------------------------------------------------|
-| `test`    | `make test` on `ubuntu-latest`, Go 1.25.5               |
-| `lint`    | `make lint` (ktn-linter)                                |
-| `build`   | `make build` — compile sanity                           |
+| Workflow      | When                              | Summary      |
+|---------------|-----------------------------------|--------------|
+| `quick.yml`   | pull request to `develop`         | `ci-develop` |
+| `ci.yml`      | promotion pull request to `main`  | `ci-main`    |
+| `publish.yml` | push to `main`, ignored paths out |              |
 
-Branch protection on `main` requires:
-
-- All `ci.yml` checks green.
-- `dismiss_stale_reviews: true` — when a new commit is pushed,
-  CodeRabbit's previous CHANGES_REQUESTED reviews are auto-dismissed
-  so the PR can re-evaluate against the new state.
-
-`.github/workflows/release.yml` runs only on tag push and triggers the
-downstream devcontainer-template rebuild via `repository_dispatch`
-event `status-line-release`.
+All three call `checks.yml`: the tests with the race detector and the build of
+the six platforms. A push to a ready pull request starts nothing: mark it draft,
+then ready again.
 
 ## Skill-driven workflow
 
@@ -118,7 +116,5 @@ This project uses `kodflow/devcontainer-template` skills:
 - `/review` — local multi-agent review against `main`.
 - `/update` — sync `.devcontainer/` from upstream template.
 
-One AI review tool is wired, **label-triggered**:
-
-- **CodeRabbit** — add label `coderabbit` on a PR to request a review;
-  no automatic noise on every push.
+CodeRabbit reviews the pull requests to `develop`, except drafts and those of
+`kodflow-ci[bot]` (promotions and syncs).

@@ -1,249 +1,44 @@
+# The promotion of develop to main: the checks on what main will hold. The
+# release is publish.yml's, on the push the merge makes.
 name: CI
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - '.devcontainer/**'
-      - '.github/instructions/**'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - '.devcontainer/**'
-      - '.github/instructions/**'
+    types: [opened, reopened]
 
-# Cancel in-progress runs when a new run is triggered
+permissions:
+  contents: read
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-env:
-  GO_VERSION: 'stable'
-  BINARY_NAME: status-line
-
 jobs:
-  # =============================================================================
-  # Run tests and linting
-  # =============================================================================
-  test:
+  promotion:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
+    timeout-minutes: 5
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: only a promotion
+        if: >-
+          github.event_name == 'pull_request'
+          && !(startsWith(github.head_ref, 'promote/')
+          && github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          echo "::error::this pull request is not a promotion: it goes to develop"
+          exit 1
 
-      - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
+  checks:
+    needs: [promotion]
+    uses: ./.github/workflows/checks.yml
 
-      - name: Download dependencies
-        run: go mod download
-
-      - name: Run tests
-        run: go test -v -race -coverprofile=coverage.out ./...
-
-      - name: Upload coverage
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: coverage
-          path: coverage.out
-          retention-days: 7
-
-  # =============================================================================
-  # Build verification (all platforms)
-  # =============================================================================
-  build:
+  ci-main:
+    if: always()
+    needs: [promotion, checks]
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - goos: linux
-            goarch: amd64
-          - goos: linux
-            goarch: arm64
-          - goos: darwin
-            goarch: amd64
-          - goos: darwin
-            goarch: arm64
-          - goos: windows
-            goarch: amd64
-          - goos: windows
-            goarch: arm64
-
+    timeout-minutes: 5
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
-
-      - name: Build binary
+      - name: every job succeeded
         env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
-        run: |
-          go build -ldflags="-s -w" -o /dev/null ./cmd/statusline
-          echo "✅ Build successful for ${{ matrix.goos }}/${{ matrix.goarch }}"
-
-  # =============================================================================
-  # Auto-release on merge to main
-  # =============================================================================
-  auto-release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    needs: [test, build]
-    permissions:
-      contents: write
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      released: ${{ steps.check_release.outputs.exists == 'false' }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
-
-      - name: Determine next version
-        id: version
-        run: |
-          # Get latest tag, default to v0.0.0 if none exists
-          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-          echo "Latest tag: $LATEST_TAG"
-
-          # Parse version components
-          VERSION=${LATEST_TAG#v}
-          MAJOR=$(echo $VERSION | cut -d. -f1)
-          MINOR=$(echo $VERSION | cut -d. -f2)
-          PATCH=$(echo $VERSION | cut -d. -f3)
-
-          # Analyze commits since last tag for version bump type
-          if [ "$LATEST_TAG" = "v0.0.0" ]; then
-            COMMITS=$(git log --oneline)
-          else
-            COMMITS=$(git log ${LATEST_TAG}..HEAD --oneline)
-          fi
-
-          # Default to patch bump
-          BUMP_TYPE="patch"
-
-          # Check for breaking changes (major bump)
-          if echo "$COMMITS" | grep -qiE "BREAKING CHANGE|!:"; then
-            BUMP_TYPE="major"
-          # Check for features (minor bump)
-          elif echo "$COMMITS" | grep -qiE "^[a-f0-9]+ feat"; then
-            BUMP_TYPE="minor"
-          fi
-
-          # Calculate new version
-          case $BUMP_TYPE in
-            major)
-              MAJOR=$((MAJOR + 1))
-              MINOR=0
-              PATCH=0
-              ;;
-            minor)
-              MINOR=$((MINOR + 1))
-              PATCH=0
-              ;;
-            patch)
-              PATCH=$((PATCH + 1))
-              ;;
-          esac
-
-          NEW_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
-          echo "Bump type: $BUMP_TYPE"
-          echo "New version: $NEW_VERSION"
-          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
-
-      - name: Check if release already exists
-        id: check_release
-        run: |
-          if gh release view "${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
-            echo "exists=true" >> $GITHUB_OUTPUT
-          else
-            echo "exists=false" >> $GITHUB_OUTPUT
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build binaries
-        if: steps.check_release.outputs.exists == 'false'
-        run: |
-          mkdir -p dist
-          for os in linux darwin windows; do
-            for arch in amd64 arm64; do
-              BINARY="${BINARY_NAME}-${os}-${arch}"
-              if [ "$os" = "windows" ]; then
-                BINARY="${BINARY}.exe"
-              fi
-              echo "Building ${BINARY}..."
-              GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build \
-                -ldflags="-s -w -X main.version=${{ steps.version.outputs.version }}" \
-                -o "dist/${BINARY}" \
-                ./cmd/statusline
-              cd dist && sha256sum "${BINARY}" > "${BINARY}.sha256" && cd ..
-            done
-          done
-          ls -la dist/
-
-      - name: Create Release
-        if: steps.check_release.outputs.exists == 'false'
-        uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2
-        with:
-          tag_name: ${{ steps.version.outputs.version }}
-          name: Release ${{ steps.version.outputs.version }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
-          files: dist/*
-
-  # =============================================================================
-  # Trigger devcontainer-template rebuild
-  # =============================================================================
-  trigger-devcontainer:
-    name: Trigger devcontainer rebuild
-    needs: auto-release
-    runs-on: ubuntu-latest
-    if: needs.auto-release.outputs.released == 'true'
-
-    steps:
-      # A repository_dispatch needs contents: write on the TARGET, which
-      # GITHUB_TOKEN never has: an installation token of the kodflow-ci app,
-      # limited to devcontainer-template, sends it.
-      - name: Token for devcontainer-template
-        id: dispatch-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
-        with:
-          client-id: ${{ vars.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: kodflow
-          repositories: devcontainer-template
-          permission-contents: write
-
-      - name: Trigger devcontainer-template build
-        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
-        with:
-          token: ${{ steps.dispatch-token.outputs.token }}
-          repository: kodflow/devcontainer-template
-          event-type: status-line-release
-          client-payload: '{"version": "${{ needs.auto-release.outputs.version }}", "sha": "${{ github.sha }}"}'
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
