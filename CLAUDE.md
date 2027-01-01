@@ -466,11 +466,13 @@ que des promotions (`bash scripts/promote.sh kodflow/status-line`, dans
 
 Un push sur une PR ne relance rien : `gh pr ready --undo N && gh pr ready N`.
 La version suit les commits depuis le dernier tag (`feat` = mineure, `!:` ou
-`BREAKING CHANGE` = majeure, sinon patch) : une release par promotion.
+`BREAKING CHANGE` = majeure, sinon patch) : une release par promotion, aucune
+quand elle ne change que des chemins ignorés par `publish.yml`.
 `release.yml` reconstruit toutes les releases, à la main seulement.
 
 ## Reviews IA
 
-CodeRabbit relit chaque PR vers `develop`, pas les promotions. Les chemins
+CodeRabbit relit les PR vers `develop`, sauf les brouillons et celles de
+`kodflow-ci[bot]` (les promotions et les synchronisations). Les chemins
 `.devcontainer/**`, `.github/**`, `vendor/**` sont exclus de la revue : contenu
 géré par les templates, pas du code projet.

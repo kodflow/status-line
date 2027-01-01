@@ -80,6 +80,8 @@ Single static binary distribution.
   since the last tag, builds `linux`, `darwin` and `windows` for `amd64` and
   `arm64`, publishes the release with checksums, and dispatches a rebuild event
   (`status-line-release`) to `kodflow/devcontainer-template`.
+  A promotion that changes only `**.md`, `.devcontainer/**` or
+  `.github/instructions/**` releases nothing.
   `release.yml` only rebuilds all releases, by hand.
 - **Self-update** — `internal/adapter/updater` polls the GitHub
   Releases API and surfaces an update pill at the end of the line when a newer
@@ -96,7 +98,7 @@ only receives promotions of `develop`, ordered with `scripts/promote.sh` of
 |---------------|-----------------------------------|--------------|
 | `quick.yml`   | pull request to `develop`         | `ci-develop` |
 | `ci.yml`      | promotion pull request to `main`  | `ci-main`    |
-| `publish.yml` | push to `main` (the release)      |              |
+| `publish.yml` | push to `main`, ignored paths out |              |
 
 All three call `checks.yml`: the tests with the race detector and the build of
 the six platforms. A push to a ready pull request starts nothing: mark it draft,
@@ -114,4 +116,5 @@ This project uses `kodflow/devcontainer-template` skills:
 - `/review` — local multi-agent review against `main`.
 - `/update` — sync `.devcontainer/` from upstream template.
 
-CodeRabbit reviews every pull request to `develop`.
+CodeRabbit reviews the pull requests to `develop`, except drafts and those of
+`kodflow-ci[bot]` (promotions and syncs).
