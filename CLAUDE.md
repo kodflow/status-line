@@ -461,7 +461,7 @@ que des promotions (`bash scripts/promote.sh kodflow/status-line`, dans
 |---------|-------|------|
 | `quick.yml` | PR vers `develop` (ouverture, « ready for review ») | `checks.yml` ; résumé `ci-develop` |
 | `ci.yml` | PR de promotion vers `main` | `checks.yml` ; résumé `ci-main` |
-| `publish.yml` | push sur `main` (hors `*.md`, `.devcontainer/**`, `.github/instructions/**`) | `checks.yml`, tag, binaires, release, rebuild devcontainer |
+| `publish.yml` | push sur `main` (hors `**.md`, `.devcontainer/**`, `.github/instructions/**`) | `checks.yml`, tag, binaires, release, rebuild devcontainer |
 | `checks.yml` | appelé par les trois | `go test -race` et build des 6 plateformes |
 
 Un push sur une PR ne relance rien : `gh pr ready --undo N && gh pr ready N`.
